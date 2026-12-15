@@ -4,7 +4,10 @@ Created on Mon Dec 14 14:37:34 2026
 
 @author: TaniaVargasBarreiro and Gemini
 """
+
+import csv
 import hashlib
+import io
 import json
 import sqlite3
 import os
@@ -16,7 +19,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from pathlib import Path
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 
 DB_PATH = os.getenv("DB_PATH", str(Path(__file__).with_name("inventario_multinegocio.db")))
 
@@ -33,6 +37,52 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.get("/api/{negocio_id}/respaldo.json")
+def respaldo_json(negocio_id: str):
+    conn = get_conn()
+    productos = [dict(r) for r in conn.execute(
+        "SELECT * FROM productos WHERE negocio_id = ? ORDER BY id", (negocio_id,)
+    ).fetchall()]
+    transacciones = []
+    for r in conn.execute(
+        "SELECT * FROM transacciones WHERE negocio_id = ? ORDER BY id DESC", (negocio_id,)
+    ).fetchall():
+        item = dict(r)
+        item["productos"] = json.loads(item.pop("productos_json"))
+        transacciones.append(item)
+    conn.close()
+    payload = {
+        "negocio_id": negocio_id,
+        "generado_en": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "productos": productos,
+        "transacciones": transacciones,
+    }
+    return JSONResponse(
+        content=payload,
+        headers={"Content-Disposition": f'attachment; filename="respaldo_{negocio_id}.json"'},
+    )
+
+@app.get("/api/{negocio_id}/productos.csv")
+def productos_csv(negocio_id: str):
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT id, nombre, precio, stock, descripcion FROM productos WHERE negocio_id = ? ORDER BY nombre",
+        (negocio_id,),
+    ).fetchall()
+    conn.close()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "nombre", "precio", "stock", "descripcion"])
+    for r in rows:
+        writer.writerow([r["id"], r["nombre"], r["precio"], r["stock"], r["descripcion"]])
+
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="productos_{negocio_id}.csv"'},
+    )
 
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
