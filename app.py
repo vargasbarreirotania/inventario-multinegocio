@@ -109,17 +109,22 @@ def init_db():
         """
     )
 
-    # Semillas iniciales para probar Vivero y Droguería por separado
-    cur.execute("INSERT OR IGNORE INTO negocios (id, nombre) VALUES ('vivero', 'Vivero Familiar')")
+# Semillas iniciales para probar Vivero y Droguería por separado
+    cur.execute("INSERT OR IGNORE INTO negocios (id, nombre) VALUES ('vivero', 'Vivero Jardin Del Alma')")
     cur.execute("INSERT OR IGNORE INTO negocios (id, nombre) VALUES ('drogueria', 'Droguería Familiar')")
 
-    for neg in ("vivero", "drogueria"):
+    usuarios_iniciales = [
+        ("vivero", "0510"),
+        ("drogueria", "1212"),
+    ]
+
+    for neg, clave in usuarios_iniciales:
         cur.execute(
             """
             INSERT OR IGNORE INTO usuarios (negocio_id, username, email, rol, password_hash)
             VALUES (?, 'admin', ?, 'Administrador', ?)
             """,
-            (neg, f"admin@{neg}.com", hash_password("1234")),
+            (neg, f"admin@{neg}.com", hash_password(clave)),
         )
 
     # Productos de ejemplo si está vacío
