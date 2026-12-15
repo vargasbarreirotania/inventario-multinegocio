@@ -1,0 +1,366 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Mon Dec 14 16:24:48 2026
+
+@author: TaniaVargasBarreiro and Gemini
+"""
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario Móvil Multi-Negocio</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #0078d4;
+      --primary-dark: #005bb5;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --ok: #15803d;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary); color: #fff; padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 16px; }
+    header small { display: block; opacity: .9; font-size: 12px; }
+    .container { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, textarea, button {
+      font-size: 15px; border-radius: 8px; border: 1px solid var(--border); padding: 10px 12px;
+    }
+    input, select, textarea { width: 100%; background: #fff; color: var(--text); }
+    button {
+      background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.sec { background: #e5e7eb; color: var(--text); }
+    button.danger { background: var(--err); }
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px;
+    }
+    .tabs button { padding: 10px 6px; font-size: 13px; background: #e5e7eb; color: var(--text); }
+    .tabs button.active { background: var(--primary); color: #fff; }
+    .item {
+      border-bottom: 1px solid var(--border); padding: 10px 0;
+      display: flex; justify-content: space-between; gap: 10px; align-items: center;
+    }
+    .item:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .badge { font-weight: 700; color: var(--ok); }
+    .hidden { display: none; }
+    .msg { padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+    .msg.ok { background: #dcfce7; color: var(--ok); }
+    .msg.err { background: #fee2e2; color: var(--err); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="hdrTitle">Inventario Móvil</h1>
+      <small id="hdrSub">Selecciona tu negocio</small>
+    </div>
+    <button id="btnLogout" class="sec hidden" onclick="logout()">Salir</button>
+  </header>
+
+  <div class="container">
+    <div id="msgBox" class="msg hidden"></div>
+
+    <!-- LOGIN -->
+    <div id="loginView" class="card">
+      <h2 style="margin-top:0;">Iniciar sesión</h2>
+      <div class="grid2">
+        <div>
+          <label class="muted">Negocio</label>
+          <select id="negocioId">
+            <option value="vivero">Vivero Familiar</option>
+            <option value="drogueria">Droguería Familiar</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted">Usuario</label>
+          <input id="username" value="admin" />
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="muted">Contraseña</label>
+        <input id="password" type="password" value="1234" />
+      </div>
+      <button style="width:100%; margin-top:12px;" onclick="doLogin()">Entrar</button>
+    </div>
+
+    <!-- APP -->
+    <div id="appView" class="hidden">
+      <div class="tabs">
+        <button id="tabProd" class="active" onclick="showTab('prod')">Productos</button>
+        <button id="tabPos" onclick="showTab('pos')">Ventas POS</button>
+        <button id="tabHist" onclick="showTab('hist')">Historial</button>
+        <button id="tabRep" onclick="showTab('rep')">Reportes</button>
+      </div>
+
+      <!-- PRODUCTOS -->
+      <div id="viewProd">
+        <div class="card">
+          <div class="row">
+            <input id="searchProd" placeholder="Buscar por nombre, ID o descripción..." oninput="loadProductos()" style="flex:1;" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Nuevo producto</h3>
+          <div class="grid2">
+            <input id="pNombre" placeholder="Nombre (ej. Orquídea o Ibuprofeno)" />
+            <input id="pPrecio" type="number" step="0.01" placeholder="Precio" />
+            <input id="pStock" type="number" placeholder="Stock inicial" />
+            <input id="pDesc" placeholder="Descripción (maceta, ml, gr...)" />
+          </div>
+          <button style="margin-top:8px; width:100%;" onclick="crearProducto()">Guardar producto</button>
+        </div>
+
+        <div class="card" id="prodList"></div>
+      </div>
+
+      <!-- VENTAS POS -->
+      <div id="viewPos" class="hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Agregar al carrito</h3>
+          <input id="searchPos" placeholder="Filtrar productos..." oninput="loadPosProductos()" style="margin-bottom:8px;" />
+          <div id="posProdList"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Carrito actual</h3>
+          <div id="cartList" class="muted">Vacío</div>
+          <div class="grid2" style="margin-top:10px;">
+            <input id="ventaRef" placeholder="Cliente / Referencia (ej. Mostrador)" />
+            <input id="ventaObs" placeholder="Observaciones (ej. maceta negra, recoge 4pm)" />
+          </div>
+          <div class="row" style="justify-content:space-between; margin-top:12px;">
+            <strong id="cartTotal" class="badge">Total: $0</strong>
+            <button onclick="finalizarVenta()">Finalizar venta</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div id="viewHist" class="card hidden"></div>
+
+      <!-- REPORTES -->
+      <div id="viewRep" class="card hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let session = null;
+    let productosCache = [];
+    let cart = [];
+
+    function showMsg(text, isErr = false) {
+      const el = document.getElementById("msgBox");
+      el.textContent = text;
+      el.className = "msg " + (isErr ? "err" : "ok");
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3500);
+    }
+
+    async function doLogin() {
+      const payload = {
+        negocio_id: document.getElementById("negocioId").value,
+        username: document.getElementById("username").value.trim(),
+        password: document.getElementById("password").value
+      };
+      const res = await fetch(`${API}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return showMsg("Credenciales inválidas", true);
+      session = await res.json();
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("btnLogout").classList.remove("hidden");
+      document.getElementById("hdrTitle").textContent = `Inventario · ${session.negocio_id.toUpperCase()}`;
+      document.getElementById("hdrSub").textContent = `${session.username} (${session.rol})`;
+      showTab("prod");
+    }
+
+    function logout() {
+      session = null;
+      cart = [];
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("btnLogout").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("hdrTitle").textContent = "Inventario Móvil";
+      document.getElementById("hdrSub").textContent = "Selecciona tu negocio";
+    }
+
+    function showTab(tab) {
+      for (const t of ["prod", "pos", "hist", "rep"]) {
+        document.getElementById("view" + t[0].toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+        document.getElementById("tab" + t[0].toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+      }
+      if (tab === "prod") loadProductos();
+      if (tab === "pos") { loadPosProductos(); renderCart(); }
+      if (tab === "hist") loadHistorial();
+      if (tab === "rep") loadReportes();
+    }
+
+    async function loadProductos() {
+      const q = encodeURIComponent(document.getElementById("searchProd").value || "");
+      const res = await fetch(`${API}/api/${session.negocio_id}/productos?q=${q}`);
+      productosCache = await res.json();
+      const box = document.getElementById("prodList");
+      if (!productosCache.length) return box.innerHTML = "<p class='muted'>Sin productos.</p>";
+      box.innerHTML = productosCache.map(p => `
+        <div class="item">
+          <div>
+            <strong>#${p.id} · ${p.nombre}</strong>
+            <div class="muted">${p.descripcion || "Sin descripción"} · Stock: ${p.stock}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="badge">$${Number(p.precio).toLocaleString()}</div>
+            <button class="danger" style="padding:6px 10px; margin-top:4px;" onclick="borrarProducto(${p.id})">Borrar</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function crearProducto() {
+      const payload = {
+        nombre: document.getElementById("pNombre").value.trim(),
+        precio: parseFloat(document.getElementById("pPrecio").value),
+        stock: parseInt(document.getElementById("pStock").value, 10),
+        descripcion: document.getElementById("pDesc").value.trim()
+      };
+      const res = await fetch(`${API}/api/${session.negocio_id}/productos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return showMsg("Revisa los campos del producto", true);
+      document.getElementById("pNombre").value = "";
+      document.getElementById("pPrecio").value = "";
+      document.getElementById("pStock").value = "";
+      document.getElementById("pDesc").value = "";
+      showMsg("Producto guardado");
+      loadProductos();
+    }
+
+    async function borrarProducto(id) {
+      await fetch(`${API}/api/${session.negocio_id}/productos/${id}`, { method: "DELETE" });
+      showMsg("Producto eliminado");
+      loadProductos();
+    }
+
+    async function loadPosProductos() {
+      const q = encodeURIComponent(document.getElementById("searchPos").value || "");
+      const res = await fetch(`${API}/api/${session.negocio_id}/productos?q=${q}`);
+      const list = await res.json();
+      document.getElementById("posProdList").innerHTML = list.filter(p => p.stock > 0).map(p => `
+        <div class="item">
+          <div>
+            <strong>${p.nombre}</strong>
+            <div class="muted">${p.descripcion || ""} · Stock: ${p.stock} · $${Number(p.precio).toLocaleString()}</div>
+          </div>
+          <button onclick="addCart(${p.id})">+ Agregar</button>
+        </div>
+      `).join("") || "<p class='muted'>No hay stock disponible.</p>";
+    }
+
+    function addCart(id) {
+      const prod = productosCache.find(p => p.id === id);
+      if (!prod) return loadPosProductos().then(() => addCart(id));
+      const found = cart.find(i => i.producto_id === id);
+      if (found) {
+        if (found.cantidad >= prod.stock) return showMsg("Sin más stock", true);
+        found.cantidad += 1;
+      } else {
+        cart.push({ producto_id: prod.id, nombre: prod.nombre, precio_unitario: prod.precio, cantidad: 1, max: prod.stock });
+      }
+      renderCart();
+    }
+
+    function renderCart() {
+      const box = document.getElementById("cartList");
+      if (!cart.length) {
+        box.innerHTML = "<span class='muted'>Vacío</span>";
+        document.getElementById("cartTotal").textContent = "Total: $0";
+        return;
+      }
+      const total = cart.reduce((s, i) => s + i.cantidad * i.precio_unitario, 0);
+      box.innerHTML = cart.map((i, idx) => `
+        <div class="item">
+          <div>${i.nombre} × ${i.cantidad}</div>
+          <div class="row">
+            <strong>$${(i.cantidad * i.precio_unitario).toLocaleString()}</strong>
+            <button class="sec" style="padding:4px 8px;" onclick="cart.splice(${idx},1);renderCart()">X</button>
+          </div>
+        </div>
+      `).join("");
+      document.getElementById("cartTotal").textContent = `Total: $${total.toLocaleString()}`;
+    }
+
+    async function finalizarVenta() {
+      if (!cart.length) return showMsg("El carrito está vacío", true);
+      const payload = {
+        nombre_referencia: document.getElementById("ventaRef").value.trim() || "Mostrador",
+        observaciones: document.getElementById("ventaObs").value.trim(),
+        items: cart.map(({ producto_id, cantidad, precio_unitario }) => ({ producto_id, cantidad, precio_unitario }))
+      };
+      const res = await fetch(`${API}/api/${session.negocio_id}/ventas`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg(data.detail || "Error en venta", true);
+      cart = [];
+      document.getElementById("ventaObs").value = "";
+      renderCart();
+      loadPosProductos();
+      showMsg(`Venta registrada por $${Number(data.total).toLocaleString()}`);
+    }
+
+    async function loadHistorial() {
+      const res = await fetch(`${API}/api/${session.negocio_id}/historial`);
+      const rows = await res.json();
+      document.getElementById("viewHist").innerHTML = "<h3 style='margin-top:0;'>Historial</h3>" + (rows.map(r => `
+        <div class="item">
+          <div>
+            <strong>${r.tipo} · ${r.nombre_referencia || "Mostrador"}</strong>
+            <div class="muted">${r.fecha}${r.observaciones ? " · Obs: " + r.observaciones : ""}</div>
+          </div>
+          <div class="badge">$${Number(r.total).toLocaleString()}</div>
+        </div>
+      `).join("") || "<p class='muted'>Sin movimientos.</p>");
+    }
+
+    async function loadReportes() {
+      const res = await fetch(`${API}/api/${session.negocio_id}/reportes`);
+      const data = await res.json();
+      const top = (data.top_5 || []).map((t, i) => `<li>${i + 1}. ${t.nombre} — ${t.cantidad} und.</li>`).join("");
+      document.getElementById("viewRep").innerHTML = `
+        <h3 style="margin-top:0;">Reportes</h3>
+        <p>Ventas: <strong>${data.total_ventas}</strong> · Ingresos: <strong class="badge">$${Number(data.total_ingresos).toLocaleString()}</strong></p>
+        <h4>Top 5 más vendidos</h4>
+        <ol>${top || "<li class='muted'>Aún no hay ventas</li>"}</ol>
+      `;
+    }
+  </script>
+</body>
+</html>
